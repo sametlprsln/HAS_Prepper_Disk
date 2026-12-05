@@ -86,6 +86,12 @@ case "$HB" in
   *) echo "Atlandı, sonradan kurmak için / skipped, to install later: sudo ./scripts/install-heartbeat.sh";;
 esac
 
+say "Kurulum sonrası sağlık kontrolü / post-install health check"
+echo "İçerikler henüz indirilmediyse ZIM uyarıları normaldir / ZIM warnings are expected before downloading content."
+if ! "$REPO/scripts/status.sh"; then
+  echo "Sağlık kontrolünün uyarılarını incele / review the health check warnings."
+fi
+
 IP=$(hostname -I | awk '{print $1}')
 say "Bitti / done"
 cat <<EOF
