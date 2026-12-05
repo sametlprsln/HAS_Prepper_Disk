@@ -44,6 +44,8 @@ Built on [Internet-in-a-Box](https://github.com/iiab/iiab) and [Kiwix](https://k
 | Ethernet cable | Recommended during install |
 | RTC battery (optional) | Keeps system time offline (e.g. official SC1163) |
 
+The installer and configuration in this repository target Raspberry Pi 5 with Raspberry Pi OS Lite (64-bit). This repository does not provide setup instructions or verified support for x86 PCs, laptops, or other single-board computers.
+
 > **RTC battery note:** Without internet access, the Pi 5 cannot sync time via NTP. When power is lost, the internal RTC clock resets unless a backup battery is connected to the J5 (BAT) connector. If you use the official rechargeable Panasonic ML-2020 battery (SC1163), enable trickle-charging by adding `dtparam=rtc_bbat_vchg=3000000` to `/boot/firmware/config.txt`. *(Do not enable charging if using standard non-rechargeable CR2032 cells).*
 
 
@@ -78,6 +80,7 @@ During the install Internet-in-a-Box asks three things of its own: a new passwor
 ```bash
 sudo ./scripts/download-content.sh
 ```
+If an SSD is configured for `/library` but isn't mounted, the script stops before downloading. Reconnect the SSD, run `sudo mount /library`, then retry.
 
 **6. Maps.** Open `http://<pi-ip>/admin` (user `iiab-admin`), go to the maps section of the **Install Content** menu and choose the regions you want.
 
@@ -108,6 +111,17 @@ Every 6 hours (and 5 minutes after boot) `scripts/disk-health.sh` checks the `/l
 - the Pi is running on, or has had, under-voltage (a weak power supply or battery can corrupt the disk).
 
 Check now: `sudo ./scripts/disk-health.sh`. Disks behind some USB adapters don't report SMART; those checks are then skipped silently.
+
+### Verify ZIM archives offline
+
+After a verified download, `download-content.sh` keeps the publisher's matching SHA-256 in a neighboring `.zim.sha256` file. `verify-content.sh` checks against that saved value offline. Archives without a saved value are checked against their embedded checksum using `zimcheck` (install `zim-tools` ahead of time with `sudo apt install zim-tools`). Keep each `.zim.sha256` with its archive when copying it manually. The check only reads the files and can take a while on large archives.
+
+```bash
+./scripts/verify-content.sh                  # /library/zims/content
+./scripts/verify-content.sh /media/backup    # another directory or one .zim file
+```
+
+The script skips `.part` files. It exits with `0` if every archive passes, `1` if a check fails, or `2` if the check cannot start, for example when there are no complete ZIM files.
 
 ### Heartbeat (optional)
 
@@ -145,6 +159,7 @@ scripts/setup-ssd.sh       mounts the SSD at /library
 scripts/download-content.sh  downloads/updates ZIM files from Kiwix
 scripts/install-homepage.sh  installs the custom homepage
 scripts/status.sh          health check: disk, services, hotspot, content, power
+scripts/verify-content.sh  offline ZIM checksum check
 scripts/disk-health.sh     disk and power health check (saglik/: its systemd timer)
 scripts/install-heartbeat.sh  (optional) installs the heartbeat
 config/iiab-overrides.yml  Internet-in-a-Box settings
@@ -217,6 +232,8 @@ Raspberry Pi 5 üzerinde çevrimdışı bilgi arşivi. Wikipedia, haritalar, tı
 | Ethernet kablosu | Kurulum sırasında önerilir |
 | RTC pili (isteğe bağlı) | İnternetsiz ortamda sistem saatini korur (örn. resmi SC1163) |
 
+Bu repodaki kurulum betikleri ve ayarlar, Raspberry Pi 5 ile Raspberry Pi OS Lite (64-bit) için hazırlanmıştır. x86 bilgisayarlar, dizüstüler veya diğer tek kart bilgisayarlar için kurulum yönergesi ya da doğrulanmış destek sunulmuyor.
+
 > **RTC pili notu:** Afet durumunda internet bağlantısı olmadığı için Pi 5 zamanı NTP üzerinden eşitleyemez. Elektrik kesildiğinde sistem saatinin sıfırlanmaması için Pi 5'in J5 (BAT) yuvasına bir yedek pil takılması önerilir. Resmi şarj edilebilir Panasonic ML-2020 pil (SC1163) kullanıyorsanız, `/boot/firmware/config.txt` dosyasına `dtparam=rtc_bbat_vchg=3000000` ekleyerek şarj özelliğini açabilirsiniz. *(Standart şarj edilmeyen CR2032 pillerde bu ayarı kesinlikle açmayın).*
 
 ### Kurulum
@@ -247,6 +264,7 @@ Kurulum sırasında Internet-in-a-Box kendisi üç şey sorar: `iiab-admin` kull
 ```bash
 sudo ./scripts/download-content.sh
 ```
+`/library` için SSD ayarlıysa ve disk bağlı değilse betik indirmeye başlamadan durur. SSD'yi tak, `sudo mount /library` ile bağla ve tekrar dene.
 
 **6. Haritalar.** `http://<pi-ip>/admin` adresine gir (kullanıcı adı `iiab-admin`), **Install Content** menüsündeki harita bölümüne git ve istediğin bölgeleri seç.
 
@@ -277,6 +295,17 @@ Pi'nin dahili Wi-Fi kartı sadece hotspot için kullanılıyor. Pi'nin geçici o
 - Pi düşük voltajla çalışıyor ya da çalıştı (zayıf güç kaynağı ya da pil diski bozabilir).
 
 Hemen kontrol: `sudo ./scripts/disk-health.sh`. Bazı USB adaptörlerinin arkasındaki diskler SMART bilgisi vermez; o zaman bu kontrol sessizce atlanır.
+
+### ZIM arşivlerini çevrimdışı doğrula
+
+`download-content.sh`, doğrulanmış indirme sonrasında yayıncının eşleşen SHA-256 değerini arşivin yanındaki `.zim.sha256` dosyasında saklar. `verify-content.sh` internetsiz olarak bu kayıtla karşılaştırır. Kayıt yoksa arşivin kendi sağlama toplamını `zimcheck` ile kontrol eder (aracı önceden `sudo apt install zim-tools` ile kur). Elle kopyalarken `.zim.sha256` dosyasını da arşivin yanında tut. Betik dosyaları sadece okur; büyük arşivlerin taranması zaman alabilir.
+
+```bash
+./scripts/verify-content.sh                  # /library/zims/content
+./scripts/verify-content.sh /media/backup    # başka bir klasör veya tek bir .zim dosyası
+```
+
+Betik `.part` dosyalarını atlar. Tüm arşivler geçerse `0`, bir kontrol başarısız olursa `1`, kontrol başlayamazsa `2` döner. Örneğin klasörde tamamlanmış ZIM yoksa sonuç `2` olur.
 
 ### Heartbeat (isteğe bağlı)
 
@@ -309,6 +338,7 @@ scripts/setup-ssd.sh         SSD'yi /library klasörüne bağlar
 scripts/download-content.sh  Kiwix'ten ZIM dosyalarını indirir/günceller
 scripts/install-homepage.sh  özel ana sayfayı kurar
 scripts/status.sh            sağlık kontrolü: disk, servisler, hotspot, içerik, güç
+scripts/verify-content.sh    çevrimdışı ZIM sağlama kontrolü
 scripts/disk-health.sh       disk ve güç sağlığı denetimi (saglik/: systemd zamanlayıcısı)
 scripts/install-heartbeat.sh (isteğe bağlı) heartbeat kurar
 config/iiab-overrides.yml    Internet-in-a-Box ayarları
